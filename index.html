@@ -129,11 +129,14 @@ function live(){return Promise.all([gvs('Tabela','B3:Q40'),gvs('Wyniki','B2:Y40'
 T.forEach(function(r){if(/^\d+\.?$/.test((r[0]||'').trim())&&(r[2]||'').trim())dd.push({p:parseInt(r[0],10),n:r[2].trim(),no:(r[3]||'').trim()||'-',fin:nm(r[4]),avg:nm(r[5]),gain:nm(r[6]),pts:nm(r[7])});if(/^\d+\.?$/.test((r[9]||'').trim())&&(r[11]||'').trim())tt.push({p:parseInt(r[9],10),n:r[11].trim(),fin:nm(r[12]),avg:nm(r[13]),gain:nm(r[14]),pts:nm(r[15])})});
 if(!dd.length)throw new Error('Tabela: nie znalazłem kierowców (zmieniony układ?)');
 // Wyniki: C nazwa + D..M kwalifikacje | O nazwa + P..Y wyścig, nagłówek z kodami rund w wierszu 2
-for(j=2;j<=11;j++){var c=(hd[j]||'').trim();if(c)codes.push(c)}if(!codes.length)codes=SNAP.rounds;n=codes.length;
+var warn=[];for(j=0;j<10;j++){var c=(hd[2+j]||'').trim();if(!c){c=SNAP.rounds[j]||('R'+(j+1));warn.push(c)}codes.push(c)}n=codes.length;
 var Q={},Rr={};W.slice(1).forEach(function(r){var a1=(r[1]||'').trim(),b1=(r[13]||'').trim(),k;if(a1){Q[a1]=[];for(k=0;k<n;k++)Q[a1].push(rv(r[2+k]))}if(b1){Rr[b1]=[];for(k=0;k<n;k++)Rr[b1].push(rv(r[14+k]))}});
-dd.forEach(function(d){d.q=Q[d.n]||toks('',n);d.r=Rr[d.n]||toks('',n)});return build(codes,dd,tt)})}
+dd.forEach(function(d){d.q=Q[d.n]||toks('',n);d.r=Rr[d.n]||toks('',n)});
+// Google bywa gubi tekst (DNS/DNF) w kolumnach z samymi liczbami: w rozegranej rundzie pusta komórka = DNS (albo DNF, jeśli kierowca miał czas w kwalifikacjach)
+for(j=0;j<n;j++){var qd=dd.some(function(d){return typeof d.q[j]=='number'}),rd=dd.some(function(d){return typeof d.r[j]=='number'});dd.forEach(function(d){if(rd&&d.r[j]==null)d.r[j]=typeof d.q[j]=='number'?'DNF':'DNS';if(qd&&d.q[j]==null)d.q[j]='DNS'})}
+var o=build(codes,dd,tt);o.warn=warn.length?'uzupełniono brakujące nagłówki rund: '+warn.join(', '):'';return o})}
 function refresh(){return live().then(function(o){LASTOK=Date.now();var changed=!LIVE||JSON.stringify(LIVE.dr)!=JSON.stringify(o.dr)||JSON.stringify(LIVE.tm)!=JSON.stringify(o.tm);LIVE=o;D=o;setStat(1);if(changed)render()}).catch(function(e){setStat(0,e.message)})}
-function setStat(ok,msg){$('#dot').className='dot'+(ok?' on':'');$('#stat').textContent=ok?'Dane na żywo z arkusza · '+new Date(LASTOK).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'Zrzut danych (nie udało się połączyć z arkuszem'+(msg?': '+msg:'')+')'}
+function setStat(ok,msg){$('#dot').className='dot'+(ok?' on':'');$('#stat').textContent=ok?'Dane na żywo z arkusza · '+new Date(LASTOK).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})+(D&&D.warn?' ('+D.warn+')':''):'Zrzut danych (nie udało się połączyć z arkuszem'+(msg?': '+msg:'')+')'}
 // ====== POMOCNIKI ======
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
